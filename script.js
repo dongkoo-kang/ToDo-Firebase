@@ -1,11 +1,11 @@
-// ===== Firebase / DB 연결 (초기화 및 DB 함수는 DataBase.js에서 관리) =====
+// ===== Firebase / DB 연결 (초기화 및 DB 함수는 dataBase.js에서 관리) =====
 import {
   addTodoToDB,
   updateTodoInDB,
   toggleCompletedInDB,
   deleteTodoInDB,
   getAllTodosFromDB,
-} from "./DataBase.js";
+} from "./dataBase.js";
 
 // ===== 상태 관리 =====
 let todos = []; // { id, text, completed, editing, firebaseKey, deleted, dueDate }

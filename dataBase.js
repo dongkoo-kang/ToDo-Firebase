@@ -32,75 +32,130 @@ const todosRef = ref(db, "todos");
 
 // Todo 한 개를 DB에 저장하고 생성된 key 반환
 async function addTodoToDB(text, dueDate = null) {
-  const newTodo = {
-    text,
-    completed: false,
-    deleted: false,
-    createdAt: Date.now(),
-  };
+  try {
+    const newTodo = {
+      text,
+      completed: false,
+      deleted: false,
+      createdAt: Date.now(),
+    };
 
-  // 날짜가 지정된 경우에만 추가
-  if (dueDate) {
-    newTodo.dueDate = dueDate;
+    // 날짜가 지정된 경우에만 추가
+    if (dueDate) {
+      newTodo.dueDate = dueDate;
+    }
+
+    const result = await push(todosRef, newTodo);
+    return result.key; // 생성된 Firebase key 반환
+  } catch (error) {
+    console.error("Firebase Todo 추가 오류:", error);
+    if (error.code === "PERMISSION_DENIED") {
+      console.error("Firebase Realtime Database 보안 규칙을 확인해주세요!");
+    }
+    throw error;
   }
-
-  const result = await push(todosRef, newTodo);
-  return result.key; // 생성된 Firebase key 반환
 }
 
 // Todo 수정 (텍스트 변경)
 async function updateTodoInDB(firebaseKey, newText) {
-  const todoRef = ref(db, `todos/${firebaseKey}`);
-  await update(todoRef, {
-    text: newText,
-    updatedAt: Date.now(),
-  });
+  try {
+    const todoRef = ref(db, `todos/${firebaseKey}`);
+    await update(todoRef, {
+      text: newText,
+      updatedAt: Date.now(),
+    });
+  } catch (error) {
+    console.error("Firebase Todo 수정 오류:", error);
+    if (error.code === "PERMISSION_DENIED") {
+      console.error("Firebase Realtime Database 보안 규칙을 확인해주세요!");
+    }
+    throw error;
+  }
 }
 
 // Todo 완료 상태 토글
 async function toggleCompletedInDB(firebaseKey, completed) {
-  const todoRef = ref(db, `todos/${firebaseKey}`);
-  await update(todoRef, {
-    completed: completed,
-    updatedAt: Date.now(),
-  });
+  try {
+    const todoRef = ref(db, `todos/${firebaseKey}`);
+    await update(todoRef, {
+      completed: completed,
+      updatedAt: Date.now(),
+    });
+  } catch (error) {
+    console.error("Firebase Todo 완료 상태 변경 오류:", error);
+    if (error.code === "PERMISSION_DENIED") {
+      console.error("Firebase Realtime Database 보안 규칙을 확인해주세요!");
+    }
+    throw error;
+  }
 }
 
 // Todo 삭제 플래그 설정 (실제 삭제 아님)
 async function deleteTodoInDB(firebaseKey) {
-  const todoRef = ref(db, `todos/${firebaseKey}`);
-  await update(todoRef, {
-    deleted: true,
-    deletedAt: Date.now(),
-  });
+  try {
+    const todoRef = ref(db, `todos/${firebaseKey}`);
+    await update(todoRef, {
+      deleted: true,
+      deletedAt: Date.now(),
+    });
+  } catch (error) {
+    console.error("Firebase Todo 삭제 오류:", error);
+    if (error.code === "PERMISSION_DENIED") {
+      console.error("Firebase Realtime Database 보안 규칙을 확인해주세요!");
+    }
+    throw error;
+  }
 }
 
 // 모든 Todo 불러오기
 async function getAllTodosFromDB() {
-  const snapshot = await get(todosRef);
-  if (!snapshot.exists()) {
+  try {
+    const snapshot = await get(todosRef);
+    if (!snapshot.exists()) {
+      return [];
+    }
+
+    const todosData = snapshot.val();
+    const todosArray = [];
+
+    // Firebase의 key-value 구조를 배열로 변환
+    for (const [firebaseKey, todoData] of Object.entries(todosData)) {
+      // deleted가 true인 항목은 제외
+      if (todoData.deleted) continue;
+      
+      todosArray.push({
+        firebaseKey: firebaseKey,
+        text: todoData.text || "",
+        completed: todoData.completed || false,
+        deleted: todoData.deleted || false,
+        createdAt: todoData.createdAt || Date.now(),
+        dueDate: todoData.dueDate || null,
+      });
+    }
+
+    // createdAt 기준으로 정렬 (오래된 것부터)
+    todosArray.sort((a, b) => a.createdAt - b.createdAt);
+
+    return todosArray;
+  } catch (error) {
+    console.error("Firebase 데이터 불러오기 오류:", error);
+    // 보안 규칙 오류인지 확인
+    if (error.code === "PERMISSION_DENIED") {
+      console.error("Firebase Realtime Database 보안 규칙을 확인해주세요!");
+      console.error("Firebase Console > Realtime Database > Rules에서 다음 규칙을 설정하세요:");
+      console.error(`
+{
+  "rules": {
+    "todos": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}
+      `);
+    }
     return [];
   }
-
-  const todosData = snapshot.val();
-  const todosArray = [];
-
-  // Firebase의 key-value 구조를 배열로 변환
-  for (const [firebaseKey, todoData] of Object.entries(todosData)) {
-    todosArray.push({
-      firebaseKey: firebaseKey,
-      text: todoData.text || "",
-      completed: todoData.completed || false,
-      deleted: todoData.deleted || false,
-      createdAt: todoData.createdAt || Date.now(),
-      dueDate: todoData.dueDate || null,
-    });
-  }
-
-  // createdAt 기준으로 정렬 (오래된 것부터)
-  todosArray.sort((a, b) => a.createdAt - b.createdAt);
-
-  return todosArray;
 }
 
 // 다른 파일(script.js 등)에서 사용할 수 있도록 export
