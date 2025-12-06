@@ -1,4 +1,4 @@
-// ===== Firebase / DB 연결 (초기화 및 DB 함수는 dataBase.js에서 관리) =====
+// ===== 백엔드 API 연결 (초기화 및 API 함수는 dataBase.js에서 관리) =====
 import {
   addTodoToDB,
   updateTodoInDB,
@@ -8,19 +8,22 @@ import {
 } from "./dataBase.js";
 
 // ===== 상태 관리 =====
-let todos = []; // { id, text, completed, editing, firebaseKey, deleted, dueDate }
+let todos = []; // { id, text, completed, editing, _id, deleted, dueDate, priority }
 let currentFilter = "all";
-let sortByDate = true; // 날짜순 정렬 기본값: true
+let sortType = "priority"; // 정렬 타입: "priority" 또는 "date"
+let currentPriority = "low"; // 기본 중요도: 하
 
 const $input = document.getElementById("todo-input");
 const $addBtn = document.getElementById("add-btn");
 const $list = document.getElementById("todo-list");
 const $count = document.getElementById("todo-count");
 const $filterButtons = document.querySelectorAll(".filter-btn");
-const $dateCheckbox = document.getElementById("date-checkbox");
 const $dueDateInput = document.getElementById("due-date-input");
-const $sortByDateCheckbox = document.getElementById("sort-by-date-checkbox");
-const $dateLabelSpan = document.querySelector(".date-checkbox-label-inline span");
+const $dueDateDisplay = document.getElementById("due-date-display");
+const $sortSelect = document.getElementById("sort-select");
+const $priorityOptions = document.getElementById("priority-options");
+const $priorityButtons = document.querySelectorAll(".priority-btn");
+const $priorityDisplay = document.getElementById("priority-display");
 
 // ===== 할 일 렌더링 =====
 function renderTodos() {
@@ -36,9 +39,38 @@ function renderTodos() {
   });
 
   // 정렬 로직
+  const priorityOrder = { high: 3, medium: 2, low: 1 };
+  
   const sorted = [...filtered].sort((a, b) => {
-    if (sortByDate) {
-      // 날짜순 정렬: 날짜가 지정된 항목이 먼저, 그 중에서도 빠른 날짜 순
+    if (sortType === "priority") {
+      // 우선순위 정렬: 1순위 우선순위, 2순위 duedate 최근순
+      const aPriority = priorityOrder[a.priority || 'low'] || 1;
+      const bPriority = priorityOrder[b.priority || 'low'] || 1;
+      
+      // 1순위: 우선순위 (high > medium > low)
+      if (aPriority !== bPriority) {
+        return bPriority - aPriority; // 높은 우선순위가 먼저
+      }
+      
+      // 2순위: duedate 최근순 (날짜가 가까운 순)
+      const aHasDate = a.dueDate !== null && a.dueDate !== undefined;
+      const bHasDate = b.dueDate !== null && b.dueDate !== undefined;
+
+      if (aHasDate && bHasDate) {
+        // 둘 다 날짜가 있으면 가까운 날짜가 먼저
+        return new Date(a.dueDate) - new Date(b.dueDate);
+      } else if (aHasDate && !bHasDate) {
+        // a만 날짜가 있으면 a가 먼저
+        return -1;
+      } else if (!aHasDate && bHasDate) {
+        // b만 날짜가 있으면 b가 먼저
+        return 1;
+      } else {
+        // 둘 다 날짜가 없으면 생성일 순
+        return (a.createdAt || 0) - (b.createdAt || 0);
+      }
+    } else {
+      // 날짜 정렬: 날짜가 있는 항목이 먼저, 같은 경우 빠른 날짜가 먼저
       const aHasDate = a.dueDate !== null && a.dueDate !== undefined;
       const bHasDate = b.dueDate !== null && b.dueDate !== undefined;
 
@@ -55,30 +87,20 @@ function renderTodos() {
         // 둘 다 날짜가 없으면 생성일 순
         return (a.createdAt || 0) - (b.createdAt || 0);
       }
-    } else {
-      // 날짜순 정렬 해제: 날짜가 없는 항목이 먼저
-      const aHasDate = a.dueDate !== null && a.dueDate !== undefined;
-      const bHasDate = b.dueDate !== null && b.dueDate !== undefined;
-
-      if (!aHasDate && bHasDate) {
-        // a만 날짜가 없으면 a가 먼저
-        return -1;
-      } else if (aHasDate && !bHasDate) {
-        // b만 날짜가 없으면 b가 먼저
-        return 1;
-      } else if (aHasDate && bHasDate) {
-        // 둘 다 날짜가 있으면 빠른 순으로 정렬
-        return new Date(a.dueDate) - new Date(b.dueDate);
-      } else {
-        // 둘 다 날짜가 없으면 생성일 순
-        return (a.createdAt || 0) - (b.createdAt || 0);
-      }
     }
   });
 
   sorted.forEach((todo) => {
     const li = document.createElement("li");
     li.className = "todo-item";
+    
+    // 우선순위에 따른 클래스 추가
+    const priority = todo.priority || 'low';
+    if (priority === 'high') {
+      li.classList.add('priority-high');
+    } else if (priority === 'medium') {
+      li.classList.add('priority-medium');
+    }
 
     // 왼쪽 영역 (체크박스 + 텍스트 또는 수정 input)
     const left = document.createElement("div");
@@ -145,13 +167,28 @@ function renderTodos() {
         const daysStr = days > 999 ? "999" : days.toString().padStart(3, " ");
         dueDateBadge.className += " overdue";
         dueDateBadge.innerHTML = `<span class="d-label">D</span><span class="d-separator"> - </span><span class="d-number">${daysStr}</span>`;
+      } else if (diffDays === 1) {
+        // 1일 남음
+        const daysStr = "  1";
+        dueDateBadge.className += " urgent urgent-1";
+        dueDateBadge.innerHTML = `<span class="d-label">D</span><span class="d-separator"> - </span><span class="d-number">${daysStr}</span>`;
+      } else if (diffDays === 3) {
+        // 3일 남음
+        const daysStr = "  3";
+        dueDateBadge.className += " urgent urgent-3";
+        dueDateBadge.innerHTML = `<span class="d-label">D</span><span class="d-separator"> - </span><span class="d-number">${daysStr}</span>`;
+      } else if (diffDays === 7) {
+        // 7일 남음
+        const daysStr = "  7";
+        dueDateBadge.className += " normal normal-7";
+        dueDateBadge.innerHTML = `<span class="d-label">D</span><span class="d-separator"> - </span><span class="d-number">${daysStr}</span>`;
       } else if (diffDays < 3) {
-        // 3일 미만
+        // 2일 남음 (1일, 3일 제외)
         const daysStr = diffDays > 999 ? "999" : diffDays.toString().padStart(3, " ");
         dueDateBadge.className += " urgent";
         dueDateBadge.innerHTML = `<span class="d-label">D</span><span class="d-separator"> - </span><span class="d-number">${daysStr}</span>`;
       } else {
-        // 3일 이상
+        // 3일 이상 (3일, 7일 제외)
         const daysStr = diffDays > 999 ? "999" : diffDays.toString().padStart(3, " ");
         dueDateBadge.className += " normal";
         dueDateBadge.innerHTML = `<span class="d-label">D</span><span class="d-separator"> - </span><span class="d-number">${daysStr}</span>`;
@@ -212,52 +249,58 @@ async function addTodo(text) {
   const trimmed = text.trim();
   if (!trimmed) return;
 
-  // 날짜지정 체크 여부 및 선택된 날짜
-  const hasDate = $dateCheckbox.checked;
-  const dueDate = hasDate && $dueDateInput.value ? $dueDateInput.value : null;
+  // 완료일 및 중요도
+  const dueDate = $dueDateInput.value ? $dueDateInput.value : null;
+  const priority = currentPriority;
 
   try {
-    // Firebase에 저장하고 생성된 key 받기
-    const firebaseKey = await addTodoToDB(trimmed, dueDate);
+    // 백엔드에 저장하고 생성된 _id 받기
+    const todoId = await addTodoToDB(trimmed, dueDate, priority);
 
-    // 화면용 로컬 상태 업데이트 (Firebase key 포함)
+    // 화면용 로컬 상태 업데이트 (MongoDB _id 포함)
     todos.push({
       id: Date.now(),
-      firebaseKey: firebaseKey,
+      _id: todoId,
       text: trimmed,
       completed: false,
       deleted: false,
       editing: false,
       dueDate: dueDate,
+      priority: priority,
       createdAt: Date.now(),
     });
 
     $input.value = "";
-    // 날짜지정 초기화
-    $dateCheckbox.checked = false;
+    // 완료일 및 중요도 초기화
     $dueDateInput.value = "";
-    $dueDateInput.style.display = "none";
-    updateDateLabel();
+    $dueDateInput.style.display = "block";
+    updateDueDateDisplay();
+    currentPriority = "low";
+    updatePriorityButtons();
+    updatePriorityDisplay();
     renderTodos();
   } catch (err) {
-    console.error("Firebase에 Todo 저장 실패:", err);
+    console.error("백엔드에 Todo 저장 실패:", err);
     // 실패해도 UI는 동작하도록 로컬에만 추가
     todos.push({
       id: Date.now(),
-      firebaseKey: null,
+      _id: null,
       text: trimmed,
       completed: false,
       deleted: false,
       editing: false,
       dueDate: dueDate,
+      priority: priority,
       createdAt: Date.now(),
     });
     $input.value = "";
-    // 날짜지정 초기화
-    $dateCheckbox.checked = false;
+    // 완료일 및 중요도 초기화
     $dueDateInput.value = "";
-    $dueDateInput.style.display = "none";
-    updateDateLabel();
+    $dueDateInput.style.display = "block";
+    updateDueDateDisplay();
+    currentPriority = "low";
+    updatePriorityButtons();
+    updatePriorityDisplay();
     renderTodos();
   }
 }
@@ -275,10 +318,10 @@ function toggleTodoCompleted(id) {
   );
   renderTodos();
 
-  // Firebase에 완료 상태 반영
-  if (todo.firebaseKey) {
-    toggleCompletedInDB(todo.firebaseKey, newCompleted).catch((err) => {
-      console.error("Firebase 완료 상태 업데이트 실패:", err);
+  // 백엔드에 완료 상태 반영
+  if (todo._id) {
+    toggleCompletedInDB(todo._id, newCompleted).catch((err) => {
+      console.error("백엔드 완료 상태 업데이트 실패:", err);
       // 실패 시 롤백
       todos = todos.map((t) =>
         t.id === id ? { ...t, completed: !newCompleted } : t
@@ -315,10 +358,10 @@ function finishEdit(id, newText) {
   );
   renderTodos();
 
-  // Firebase에 수정 반영
-  if (todo.firebaseKey) {
-    updateTodoInDB(todo.firebaseKey, newText).catch((err) => {
-      console.error("Firebase Todo 수정 실패:", err);
+  // 백엔드에 수정 반영
+  if (todo._id) {
+    updateTodoInDB(todo._id, newText).catch((err) => {
+      console.error("백엔드 Todo 수정 실패:", err);
       // 실패 시 롤백
       todos = todos.map((t) =>
         t.id === id ? { ...t, text: oldText } : t
@@ -341,20 +384,16 @@ function deleteTodo(id) {
   const todo = todos.find((t) => t.id === id);
   if (!todo) return;
 
-  // 로컬 상태에서 삭제 플래그 설정 (실제 삭제 아님)
-  todos = todos.map((t) =>
-    t.id === id ? { ...t, deleted: true } : t
-  );
+  // 로컬 상태에서 삭제 (백엔드는 실제 삭제)
+  todos = todos.filter((t) => t.id !== id);
   renderTodos();
 
-  // Firebase에 삭제 플래그 반영
-  if (todo.firebaseKey) {
-    deleteTodoInDB(todo.firebaseKey).catch((err) => {
-      console.error("Firebase Todo 삭제 플래그 설정 실패:", err);
-      // 실패 시 롤백
-      todos = todos.map((t) =>
-        t.id === id ? { ...t, deleted: false } : t
-      );
+  // 백엔드에 삭제 요청
+  if (todo._id) {
+    deleteTodoInDB(todo._id).catch((err) => {
+      console.error("백엔드 Todo 삭제 실패:", err);
+      // 실패 시 롤백 (다시 추가)
+      todos.push(todo);
       renderTodos();
     });
   }
@@ -389,25 +428,27 @@ $filterButtons.forEach((btn) => {
   });
 });
 
-// ===== Firebase에서 데이터 불러오기 =====
+// ===== 백엔드에서 데이터 불러오기 =====
 async function loadTodosFromDB() {
   try {
     const todosFromDB = await getAllTodosFromDB();
     
-    // Firebase 데이터를 로컬 상태로 변환 (id 추가)
+    // 백엔드 데이터를 로컬 상태로 변환 (id 추가)
     todos = todosFromDB.map((todo, index) => ({
       id: Date.now() + index, // 고유 ID 생성
-      firebaseKey: todo.firebaseKey,
+      _id: todo._id,
       text: todo.text,
       completed: todo.completed,
-      deleted: todo.deleted,
+      deleted: todo.deleted || false,
       editing: false,
       dueDate: todo.dueDate || null,
+      priority: todo.priority || 'low',
+      createdAt: todo.createdAt || Date.now(),
     }));
     
     renderTodos();
   } catch (err) {
-    console.error("Firebase에서 Todo 불러오기 실패:", err);
+    console.error("백엔드에서 Todo 불러오기 실패:", err);
     renderTodos(); // 실패해도 빈 화면 렌더링
   }
 }
@@ -422,50 +463,78 @@ function formatDate(dateString) {
   return `${year}/${month}/${day}`;
 }
 
-// 일정 라벨 텍스트 업데이트 함수
-function updateDateLabel() {
-  if ($dateCheckbox.checked && $dueDateInput.value) {
-    $dateLabelSpan.textContent = formatDate($dueDateInput.value);
+// 완료일 표시 업데이트 함수
+function updateDueDateDisplay() {
+  if ($dueDateInput.value) {
+    const formatted = formatDate($dueDateInput.value);
+    $dueDateDisplay.textContent = formatted;
+    $dueDateDisplay.style.display = "inline";
+    $dueDateInput.style.display = "none";
   } else {
-    $dateLabelSpan.textContent = "일정";
+    $dueDateDisplay.style.display = "none";
+    $dueDateInput.style.display = "block";
   }
 }
 
-// 날짜지정 체크박스 토글 이벤트
-$dateCheckbox.addEventListener("change", () => {
-  if ($dateCheckbox.checked) {
-    $dueDateInput.style.display = "block";
-    // 오늘 날짜를 기본값으로 설정
-    const today = new Date().toISOString().split("T")[0];
-    $dueDateInput.value = today;
-    $dueDateInput.min = today; // 오늘 이전 날짜 선택 불가
-    updateDateLabel();
+// 중요도 표시 업데이트 함수
+function updatePriorityDisplay() {
+  const priorityText = { high: "상", medium: "중", low: "하" };
+  $priorityDisplay.textContent = priorityText[currentPriority] || "하";
+  if (currentPriority !== "low") {
+    $priorityDisplay.style.display = "inline";
+    $priorityOptions.style.display = "none";
   } else {
-    $dueDateInput.style.display = "none";
-    $dueDateInput.value = "";
-    updateDateLabel();
+    $priorityDisplay.style.display = "none";
+    $priorityOptions.style.display = "flex";
   }
+}
+
+// 완료일 클릭 시 입력란 표시
+$dueDateDisplay.addEventListener("click", () => {
+  $dueDateInput.style.display = "block";
+  $dueDateDisplay.style.display = "none";
+  $dueDateInput.focus();
 });
 
-// 날짜 선택 시 캘린더 숨김 및 라벨 업데이트
+// 중요도 표시 클릭 시 버튼 표시
+$priorityDisplay.addEventListener("click", () => {
+  $priorityOptions.style.display = "flex";
+  $priorityDisplay.style.display = "none";
+});
+
+// 완료일 입력 이벤트
 $dueDateInput.addEventListener("change", () => {
-  if ($dueDateInput.value) {
-    updateDateLabel();
-    // 날짜 선택 후 약간의 딜레이 후 캘린더 숨김 (사용자가 확인할 수 있도록)
-    setTimeout(() => {
-      $dueDateInput.style.display = "none";
-      // 체크박스는 체크 상태 유지
-    }, 300);
-  }
+  updateDueDateDisplay();
 });
 
-// 날짜순 정렬 체크박스 토글 이벤트
-$sortByDateCheckbox.addEventListener("change", () => {
-  sortByDate = $sortByDateCheckbox.checked;
+// 우선순위 버튼 업데이트 함수
+function updatePriorityButtons() {
+  $priorityButtons.forEach((btn) => {
+    const priority = btn.getAttribute("data-priority");
+    btn.classList.toggle("active", priority === currentPriority);
+  });
+  updatePriorityDisplay();
+}
+
+// 우선순위 버튼 클릭 이벤트
+$priorityButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentPriority = btn.getAttribute("data-priority");
+    updatePriorityButtons();
+  });
+});
+
+// 정렬 선택 이벤트
+$sortSelect.addEventListener("change", () => {
+  sortType = $sortSelect.value;
   renderTodos();
 });
 
-// 페이지 로드 시 Firebase에서 데이터 불러오기
+// 초기화
+updateDueDateDisplay();
+updatePriorityDisplay();
+
+// 페이지 로드 시 백엔드에서 데이터 불러오기
 loadTodosFromDB();
 
 

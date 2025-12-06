@@ -57,61 +57,38 @@ body {
   align-items: center;
 }
 
-/* ===== 캘린더 영역 ===== */
-.date-picker-container {
+/* ===== 완료일 및 중요도 입력 영역 ===== */
+.todo-options-container {
   margin-bottom: 14px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.date-checkbox-label {
+.option-group {
   display: flex;
   align-items: center;
-  gap: 6px;
-  cursor: pointer;
+  gap: 8px;
+  flex: 1;
+  min-width: 150px;
+}
+
+.option-label {
   font-size: 0.9rem;
   color: #374151;
-  user-select: none;
-}
-
-.date-checkbox-label input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-  accent-color: #6366f1;
-}
-
-.date-checkbox-label-inline {
-  position: absolute;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  font-size: 0.85rem;
-  color: #374151;
-  user-select: none;
-  pointer-events: auto;
-}
-
-.date-checkbox-label-inline input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-  accent-color: #6366f1;
-  margin: 0;
+  font-weight: 500;
+  min-width: 60px;
 }
 
 .due-date-input {
-  width: 100%;
-  max-width: 200px;
+  flex: 1;
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid #d1d5db;
   font-size: 0.9rem;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  max-width: 150px;
 }
 
 .due-date-input:focus {
@@ -119,10 +96,55 @@ body {
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
 }
 
+.option-display {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  font-size: 0.9rem;
+  color: #374151;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  max-width: 150px;
+}
+
+.option-display:hover {
+  background: #e5e7eb;
+}
+
+.priority-options {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.priority-btn {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  padding: 6px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.priority-btn:hover {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+}
+
+.priority-btn.active {
+  background: #6366f1;
+  color: #ffffff;
+  border-color: #6366f1;
+}
+
 .todo-input-group input[type="text"] {
   flex: 1;
   padding: 10px 12px;
-  padding-right: 80px;
   border-radius: 999px;
   border: 1px solid #d1d5db;
   font-size: 0.95rem;
@@ -186,21 +208,21 @@ body {
   color: #6b7280;
 }
 
-.sort-checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
+.sort-select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
   font-size: 0.85rem;
   color: #374151;
-  user-select: none;
+  background: #ffffff;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.sort-checkbox-label input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-  accent-color: #6366f1;
+.sort-select:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
 }
 
 .filter-group {
@@ -244,6 +266,144 @@ body {
   background: #f9fafb;
   border: 1px solid #e5e7eb;
   margin-bottom: 8px;
+}
+
+.todo-item.priority-high {
+  background: #E37429;
+  border-color: #E37429;
+  color: #ffffff;
+}
+
+.todo-item.priority-high .todo-text {
+  color: #ffffff;
+}
+
+.todo-item.priority-high .todo-text.completed {
+  color: #fef3c7;
+  opacity: 0.9;
+}
+
+.todo-item.priority-high .todo-checkbox {
+  accent-color: #ffffff;
+}
+
+.todo-item.priority-high .btn-icon {
+  color: #ffffff;
+}
+
+.todo-item.priority-high .btn-icon:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* 상 우선순위에서 완료일 배지 색상 조정 */
+.todo-item.priority-high .due-date-badge {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.todo-item.priority-high .due-date-badge.urgent,
+.todo-item.priority-high .due-date-badge.overdue {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* 상 우선순위에서 1일 남음 - 밝은 빨간색 배경 */
+.todo-item.priority-high .due-date-badge.urgent-1 {
+  color: #ffffff;
+  background: rgba(220, 38, 38, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* 상 우선순위에서 3일 남음 - 밝은 주황색 배경 */
+.todo-item.priority-high .due-date-badge.urgent-3 {
+  color: #ffffff;
+  background: rgba(234, 88, 12, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* 상 우선순위에서 7일 남음 - 밝은 파란색 배경 */
+.todo-item.priority-high .due-date-badge.normal-7 {
+  color: #ffffff;
+  background: rgba(37, 99, 235, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.todo-item.priority-high .due-date-badge.today {
+  background: rgba(255, 255, 255, 0.9);
+  color: #E37429;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.todo-item.priority-medium {
+  background: #2B77CC;
+  border-color: #2B77CC;
+  color: #ffffff;
+}
+
+.todo-item.priority-medium .todo-text {
+  color: #ffffff;
+}
+
+.todo-item.priority-medium .todo-text.completed {
+  color: #dbeafe;
+  opacity: 0.9;
+}
+
+.todo-item.priority-medium .todo-checkbox {
+  accent-color: #ffffff;
+}
+
+.todo-item.priority-medium .btn-icon {
+  color: #ffffff;
+}
+
+.todo-item.priority-medium .btn-icon:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* 중 우선순위에서 완료일 배지 색상 조정 */
+.todo-item.priority-medium .due-date-badge {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.todo-item.priority-medium .due-date-badge.urgent,
+.todo-item.priority-medium .due-date-badge.overdue {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* 중 우선순위에서 1일 남음 - 밝은 빨간색 배경 */
+.todo-item.priority-medium .due-date-badge.urgent-1 {
+  color: #ffffff;
+  background: rgba(220, 38, 38, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* 중 우선순위에서 3일 남음 - 밝은 주황색 배경 */
+.todo-item.priority-medium .due-date-badge.urgent-3 {
+  color: #ffffff;
+  background: rgba(234, 88, 12, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* 중 우선순위에서 7일 남음 - 밝은 파란색 배경 */
+.todo-item.priority-medium .due-date-badge.normal-7 {
+  color: #ffffff;
+  background: rgba(37, 99, 235, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.todo-item.priority-medium .due-date-badge.today {
+  background: rgba(255, 255, 255, 0.9);
+  color: #2B77CC;
+  border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
 .todo-left {
@@ -360,6 +520,24 @@ body {
 
 .due-date-badge.urgent {
   color: #dc2626;
+  background: transparent;
+}
+
+/* 1일 남음 - 빨간색 */
+.due-date-badge.urgent-1 {
+  color: #dc2626;
+  background: transparent;
+}
+
+/* 3일 남음 - 주황색 */
+.due-date-badge.urgent-3 {
+  color: #ea580c;
+  background: transparent;
+}
+
+/* 7일 남음 - 파란색 */
+.due-date-badge.normal-7 {
+  color: #2563eb;
   background: transparent;
 }
 

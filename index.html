@@ -23,32 +23,44 @@
           type="text"
           placeholder="예: 자바스크립트 공부하기"
         />
-        <label class="date-checkbox-label-inline">
-          <input type="checkbox" id="date-checkbox" />
-          <span>일정</span>
-        </label>
       </div>
       <button id="add-btn" class="btn btn-primary">추가</button>
     </div>
     
-    <!-- 캘린더 -->
-    <div class="date-picker-container">
-      <input
-        type="date"
-        id="due-date-input"
-        class="due-date-input"
-        style="display: none;"
-      />
+    <!-- 완료일 및 중요도 입력 영역 -->
+    <div class="todo-options-container">
+      <div class="option-group">
+        <label class="option-label">
+          <span>완료일</span>
+        </label>
+        <input
+          type="date"
+          id="due-date-input"
+          class="due-date-input"
+        />
+        <span class="option-display" id="due-date-display" style="display: none;"></span>
+      </div>
+      <div class="option-group">
+        <label class="option-label">
+          <span>중요도</span>
+        </label>
+        <div class="priority-options" id="priority-options">
+          <button class="priority-btn" data-priority="high">상</button>
+          <button class="priority-btn" data-priority="medium">중</button>
+          <button class="priority-btn active" data-priority="low">하</button>
+        </div>
+        <span class="option-display" id="priority-display" style="display: none;"></span>
+      </div>
     </div>
 
     <!-- 필터/카운트 영역 -->
     <div class="todo-toolbar">
       <div class="todo-count-section">
         <div class="todo-count" id="todo-count">0개 할 일</div>
-        <label class="sort-checkbox-label">
-          <input type="checkbox" id="sort-by-date-checkbox" checked />
-          <span>날짜순 정렬</span>
-        </label>
+        <select id="sort-select" class="sort-select">
+          <option value="priority">우선순위</option>
+          <option value="date">날짜정렬</option>
+        </select>
       </div>
       <div class="filter-group">
         <button class="filter-btn active" data-filter="all">전체</button>
